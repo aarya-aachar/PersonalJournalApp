@@ -1,0 +1,1379 @@
+﻿@* File: Pages/TodayEntry.razor *@
+@page "/today"
+
+@using JournalApp.Data.Services
+@using JournalApp.Data.Models
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.AspNetCore.Components.Web
+
+@inject IServiceProvider serviceProvider
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+@inject AuthService AuthService
+
+<PageTitle>Today's Entry</PageTitle>
+
+<div class="entry-editor @(AuthService.CurrentUser?.Theme == "Dark" ? "dark-mode" : "")">
+    @* Page header with breadcrumb navigation *@
+    <div class="editor-header">
+        <div class="header-content">
+            <div class="breadcrumb">
+                <a href="/dashboard">Dashboard</a>
+                <span class="separator">/</span>
+                <span>@(isEditMode ? "Edit Entry" : "New Entry")</span>
+            </div>
+            <h1>@(isEditMode ? "Edit" : "Create") Entry</h1>
+            <p class="entry-date">@DateTime.Today.ToString("MMMM dd, yyyy")</p>
+        </div>
+    </div>
+
+    @* Success notification *@
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="notification success">
+            <svg class="notification-icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+            </svg>
+            <span>@successMessage</span>
+        </div>
+    }
+
+    @* Error notification *@
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="notification error">
+            <svg class="notification-icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+            </svg>
+            <span>@errorMessage</span>
+        </div>
+    }
+
+    <div class="editor-container">
+        <EditForm Model="entryModel" OnValidSubmit="HandleSave">
+            <DataAnnotationsValidator />
+
+            <div class="form-layout">
+                @* Left Column: Main Content *@
+                <div class="main-column">
+                    @* Title input *@
+                    <div class="form-section">
+                        <label class="form-label required">Entry Title</label>
+                        <InputText @bind-Value="entryModel.Title"
+                                   class="input-field title-input"
+                                   placeholder="Enter a descriptive title..." />
+                        <ValidationMessage For="@(() => entryModel.Title)" class="validation-error" />
+                    </div>
+
+                    @* Content editor with preview toggle *@
+                    <div class="form-section">
+                        <div class="editor-header-row">
+                            <div>
+                                <label class="form-label required">Content</label>
+                                <p class="form-description">Write your thoughts, experiences, and reflections for today.</p>
+                            </div>
+                            @* Preview toggle button *@
+                            <button type="button"
+                                    class="btn-preview-toggle"
+                                    @onclick="TogglePreview">
+                                @if (showPreview)
+                                {
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z" />
+                                        <path fill-rule="evenodd" d="M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5v11z" />
+                                    </svg>
+                                    <span>Edit</span>
+                                }
+                                else
+                                {
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" />
+                                        <path d="M0 8s3-5.5 8-5.5S16 8 16 8s-3 5.5-8 5.5S0 8 0 8zm8 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" />
+                                    </svg>
+                                    <span>Preview</span>
+                                }
+                            </button>
+                        </div>
+
+                        <InputText type="hidden" @bind-Value="entryModel.Content" />
+
+                        @* Rich text editor (Quill) *@
+                        <div id="quillEditor" class="editor-field" style="display: @(showPreview ? "none" : "block")"></div>
+
+                        @* Markdown preview *@
+                        @if (showPreview)
+                        {
+                            <div class="markdown-preview">
+                                @((MarkupString)ConvertToMarkdown(entryModel.Content))
+                            </div>
+                        }
+
+                        <ValidationMessage For="@(() => entryModel.Content)" class="validation-error" />
+
+                        <div class="editor-footer">
+                            <span class="word-count">@GetWordCount() words</span>
+                        </div>
+                    </div>
+                </div>
+
+                @* Right Column: Metadata *@
+                <div class="sidebar-column">
+                    @* Primary mood selection *@
+                    <div class="form-section mood-section">
+                        <label class="form-label required">Primary Mood</label>
+                        <p class="form-description">How are you feeling today?</p>
+
+                        <div class="mood-categories">
+                            @* Positive moods *@
+                            <div class="mood-group">
+                                <div class="mood-group-header positive">
+                                    <span class="mood-indicator"></span>
+                                    <span>Positive</span>
+                                </div>
+                                <div class="mood-options">
+                                    @foreach (var mood in MoodEnums.PositiveMoods)
+                                    {
+                                        <label class="mood-radio @(entryModel.PrimaryMood == mood ? "selected" : "")">
+                                            <input type="radio"
+                                                   name="primaryMood"
+                                                   value="@mood"
+                                                   checked="@(entryModel.PrimaryMood == mood)"
+                                                   @onchange="@(() => entryModel.PrimaryMood = mood)" />
+                                            <span class="mood-label">@mood</span>
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+
+                            @* Neutral moods *@
+                            <div class="mood-group">
+                                <div class="mood-group-header neutral">
+                                    <span class="mood-indicator"></span>
+                                    <span>Neutral</span>
+                                </div>
+                                <div class="mood-options">
+                                    @foreach (var mood in MoodEnums.NeutralMoods)
+                                    {
+                                        <label class="mood-radio @(entryModel.PrimaryMood == mood ? "selected" : "")">
+                                            <input type="radio"
+                                                   name="primaryMood"
+                                                   value="@mood"
+                                                   @onchange="@(() => entryModel.PrimaryMood = mood)" />
+                                            <span class="mood-label">@mood</span>
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+
+                            @* Negative moods *@
+                            <div class="mood-group">
+                                <div class="mood-group-header negative">
+                                    <span class="mood-indicator"></span>
+                                    <span>Negative</span>
+                                </div>
+                                <div class="mood-options">
+                                    @foreach (var mood in MoodEnums.NegativeMoods)
+                                    {
+                                        <label class="mood-radio @(entryModel.PrimaryMood == mood ? "selected" : "")">
+                                            <input type="radio"
+                                                   name="primaryMood"
+                                                   value="@mood"
+                                                   @onchange="@(() => entryModel.PrimaryMood = mood)" />
+                                            <span class="mood-label">@mood</span>
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* Secondary moods (up to 2) *@
+                    <div class="form-section">
+                        <label class="form-label">Secondary Moods</label>
+                        <p class="form-description">Select up to 2 additional feelings</p>
+
+                        <div class="tags-container">
+                            @foreach (var mood in MoodEnums.AllMoods)
+                            {
+                                <label class="tag-checkbox @(entryModel.SecondaryMoodsList.Contains(mood) ? "selected" : "")">
+                                    <input type="checkbox"
+                                           checked="@entryModel.SecondaryMoodsList.Contains(mood)"
+                                           @onchange="@(() => ToggleSecondaryMood(mood))"
+                                           disabled="@(!entryModel.SecondaryMoodsList.Contains(mood) && entryModel.SecondaryMoodsList.Count >= 2)" />
+                                    <span>@mood</span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+
+                    @* Category dropdown *@
+                    <div class="form-section">
+                        <label class="form-label">Category</label>
+                        <InputSelect @bind-Value="entryModel.Category" class="input-field select-field">
+                            <option value="">Select a category</option>
+                            @foreach (var cat in MoodEnums.Categories)
+                            {
+                                <option value="@cat">@cat</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    @* Tags section *@
+                    <div class="form-section">
+                        <label class="form-label">Tags</label>
+                        <p class="form-description">Organize your entry with custom tags</p>
+
+                        @* Selected tags display *@
+                        @if (entryModel.TagsList.Any())
+                        {
+                            <div class="selected-tags">
+                                @foreach (var tag in entryModel.TagsList)
+                                {
+                                    <span class="tag-badge">
+                                        @tag
+                                        <button type="button" class="tag-remove" @onclick="@(() => RemoveTag(tag))">
+                                            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                                                <path d="M9 3L3 9M3 3l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                                            </svg>
+                                        </button>
+                                    </span>
+                                }
+                            </div>
+                        }
+
+                        @* Tag input field *@
+                        <input type="text"
+                               class="input-field tag-input-field"
+                               placeholder="Type and press Enter..."
+                               @bind="newTag"
+                               @bind:event="oninput"
+                               @onkeydown="HandleTagKeyDown" />
+
+                        @* Suggested tags *@
+                        <div class="suggested-tags">
+                            <span class="suggestions-label">Suggestions:</span>
+                            @foreach (var tag in MoodEnums.PreBuiltTags.Take(10))
+                            {
+                                if (!entryModel.TagsList.Contains(tag))
+                                {
+                                    <button type="button" class="tag-suggestion" @onclick="@(() => AddTag(tag))">
+                                        @tag
+                                    </button>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    @* Action buttons *@
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                            @if (isSaving)
+                            {
+                                <span class="btn-spinner"></span>
+                                <span>Saving...</span>
+                            }
+                            else
+                            {
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                    <path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z" />
+                                </svg>
+                                <span>@(isEditMode ? "Update Entry" : "Save Entry")</span>
+                            }
+                        </button>
+
+                        @if (isEditMode)
+                        {
+                            <button type="button" class="btn btn-danger" @onclick="HandleDelete" disabled="@isSaving">
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z" />
+                                    <path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z" />
+                                </svg>
+                                <span>Delete</span>
+                            </button>
+                        }
+
+                        <button type="button" class="btn btn-secondary" @onclick="@(() => Navigation.NavigateTo("/dashboard"))">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+<style>
+    /* CSS Variables */
+    :root {
+        --color-primary: #2563eb;
+        --color-primary-hover: #1d4ed8;
+        --color-success: #059669;
+        --color-success-bg: #d1fae5;
+        --color-error: #dc2626;
+        --color-error-bg: #fee2e2;
+        --color-border: #e5e7eb;
+        --color-border-focus: #3b82f6;
+        --color-background: #f9fafb;
+        --color-surface: #ffffff;
+        --color-text: #111827;
+        --color-text-secondary: #6b7280;
+        --color-text-tertiary: #9ca3af;
+        --mood-positive: #10b981;
+        --mood-neutral: #6366f1;
+        --mood-negative: #f59e0b;
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    .entry-editor {
+        min-height: 100vh;
+        background: var(--color-background);
+    }
+
+    /* Header */
+    .editor-header {
+        background: var(--color-surface);
+        border-bottom: 1px solid var(--color-border);
+        padding: 2rem 2rem 1.5rem;
+    }
+
+    .header-content {
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+
+    .breadcrumb {
+        font-size: 0.875rem;
+        color: var(--color-text-secondary);
+        margin-bottom: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+        .breadcrumb a {
+            color: var(--color-primary);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+            .breadcrumb a:hover {
+                color: var(--color-primary-hover);
+            }
+
+    .separator {
+        color: var(--color-text-tertiary);
+    }
+
+    .editor-header h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--color-text);
+        margin: 0 0 0.5rem 0;
+        letter-spacing: -0.02em;
+    }
+
+    .entry-date {
+        font-size: 1rem;
+        color: var(--color-text-secondary);
+        margin: 0;
+        font-weight: 500;
+    }
+
+    /* Notifications */
+    .notification {
+        max-width: 1400px;
+        margin: 1.5rem auto;
+        padding: 1rem 1.25rem;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 0.9375rem;
+        font-weight: 500;
+    }
+
+        .notification.success {
+            background: var(--color-success-bg);
+            color: var(--color-success);
+            border: 1px solid var(--color-success);
+        }
+
+        .notification.error {
+            background: var(--color-error-bg);
+            color: var(--color-error);
+            border: 1px solid var(--color-error);
+        }
+
+    .notification-icon {
+        flex-shrink: 0;
+    }
+
+    /* Editor container */
+    .editor-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+    }
+
+    /* 2-column layout */
+    .form-layout {
+        display: grid;
+        grid-template-columns: 1fr 420px;
+        gap: 2rem;
+        align-items: start;
+    }
+
+    /* Form sections */
+    .form-section {
+        margin-bottom: 2rem;
+    }
+
+    .main-column .form-section {
+        background: var(--color-surface);
+        padding: 2rem;
+        border-radius: 12px;
+        border: 1px solid var(--color-border);
+    }
+
+    .sidebar-column .form-section {
+        background: var(--color-surface);
+        padding: 1.5rem;
+        border-radius: 12px;
+        border: 1px solid var(--color-border);
+    }
+
+    .form-label {
+        display: block;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        color: var(--color-text);
+        margin-bottom: 0.5rem;
+    }
+
+        .form-label.required::after {
+            content: "*";
+            color: var(--color-error);
+            margin-left: 0.25rem;
+        }
+
+    .form-description {
+        font-size: 0.875rem;
+        color: var(--color-text-secondary);
+        margin: 0 0 1rem 0;
+        line-height: 1.5;
+    }
+
+    /* Editor header row with preview toggle */
+    .editor-header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 1rem;
+    }
+
+    /* Preview toggle button */
+    .btn-preview-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 6px;
+        color: var(--color-text-secondary);
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-family: inherit;
+    }
+
+        .btn-preview-toggle:hover {
+            background: var(--color-background);
+            border-color: var(--color-primary);
+            color: var(--color-primary);
+        }
+
+    /* Input fields */
+    .input-field {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        font-size: 0.9375rem;
+        color: var(--color-text);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        transition: all 0.2s;
+        font-family: inherit;
+    }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--color-border-focus);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+    .title-input {
+        font-size: 1.25rem;
+        font-weight: 600;
+    }
+
+    .select-field {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%236B7280' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 1rem center;
+        padding-right: 3rem;
+    }
+
+    .validation-error {
+        display: block;
+        margin-top: 0.5rem;
+        font-size: 0.875rem;
+        color: var(--color-error);
+    }
+
+    /* Quill editor */
+    .editor-field {
+        min-height: 400px;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        transition: border-color 0.2s;
+    }
+
+        .editor-field:focus-within {
+            border-color: var(--color-border-focus);
+        }
+
+    /* Markdown preview */
+    .markdown-preview {
+        min-height: 400px;
+        max-height: 600px;
+        overflow-y: auto;
+        padding: 1.5rem;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        font-size: 0.9375rem;
+        line-height: 1.7;
+        color: var(--color-text);
+    }
+
+        .markdown-preview h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin: 1.5rem 0 1rem 0;
+            color: var(--color-text);
+        }
+
+        .markdown-preview h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 1.25rem 0 0.75rem 0;
+            color: var(--color-text);
+        }
+
+        .markdown-preview h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1rem 0 0.5rem 0;
+            color: var(--color-text);
+        }
+
+        .markdown-preview p {
+            margin: 0 0 1rem 0;
+        }
+
+        .markdown-preview ul, .markdown-preview ol {
+            margin: 0 0 1rem 0;
+            padding-left: 2rem;
+        }
+
+        .markdown-preview li {
+            margin: 0.25rem 0;
+        }
+
+        .markdown-preview strong {
+            font-weight: 700;
+        }
+
+        .markdown-preview em {
+            font-style: italic;
+        }
+
+        .markdown-preview code {
+            background: var(--color-background);
+            padding: 0.125rem 0.375rem;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+        }
+
+        .markdown-preview pre {
+            background: var(--color-background);
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 0 0 1rem 0;
+        }
+
+        .markdown-preview blockquote {
+            border-left: 4px solid var(--color-border);
+            padding-left: 1rem;
+            margin: 0 0 1rem 0;
+            color: var(--color-text-secondary);
+        }
+
+    .editor-footer {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 0.75rem;
+    }
+
+    .word-count {
+        font-size: 0.875rem;
+        color: var(--color-text-secondary);
+        font-weight: 500;
+    }
+
+    /* Mood selection */
+    .mood-categories {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .mood-group {
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .mood-group-header {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+        .mood-group-header.positive {
+            background: #ecfdf5;
+            color: var(--mood-positive);
+        }
+
+        .mood-group-header.neutral {
+            background: #eef2ff;
+            color: var(--mood-neutral);
+        }
+
+        .mood-group-header.negative {
+            background: #fef3c7;
+            color: var(--mood-negative);
+        }
+
+    .mood-indicator {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    .mood-options {
+        padding: 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .mood-radio {
+        display: flex;
+        align-items: center;
+        padding: 0.625rem 0.875rem;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.2s;
+        border: 1px solid transparent;
+    }
+
+        .mood-radio input {
+            display: none;
+        }
+
+        .mood-radio:hover {
+            background: var(--color-background);
+        }
+
+        .mood-radio.selected {
+            background: var(--color-primary);
+            color: white;
+            border-color: var(--color-primary);
+        }
+
+    .mood-label {
+        font-size: 0.9375rem;
+        font-weight: 500;
+    }
+
+    /* Tags */
+    .tags-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .tag-checkbox {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.5rem 0.875rem;
+        font-size: 0.875rem;
+        border: 1px solid var(--color-border);
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.2s;
+        background: var(--color-surface);
+        font-weight: 500;
+    }
+
+        .tag-checkbox input {
+            display: none;
+        }
+
+        .tag-checkbox:hover:not(.selected) {
+            border-color: var(--color-primary);
+            background: #eff6ff;
+        }
+
+        .tag-checkbox.selected {
+            background: var(--color-primary);
+            color: white;
+            border-color: var(--color-primary);
+        }
+
+        .tag-checkbox:has(input:disabled) {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+    .selected-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .tag-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        background: var(--color-primary);
+        color: white;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    .tag-remove {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        background: rgba(255, 255, 255, 0.2);
+        border: none;
+        border-radius: 50%;
+        color: white;
+        cursor: pointer;
+        transition: background 0.2s;
+    }
+
+        .tag-remove:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+    .tag-input-field {
+        margin-bottom: 0.75rem;
+    }
+
+    .suggested-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        align-items: center;
+    }
+
+    .suggestions-label {
+        font-size: 0.8125rem;
+        color: var(--color-text-tertiary);
+        font-weight: 500;
+        margin-right: 0.25rem;
+    }
+
+    .tag-suggestion {
+        padding: 0.375rem 0.75rem;
+        font-size: 0.8125rem;
+        background: transparent;
+        border: 1px dashed var(--color-border);
+        border-radius: 6px;
+        color: var(--color-text-secondary);
+        cursor: pointer;
+        transition: all 0.2s;
+        font-weight: 500;
+    }
+
+        .tag-suggestion:hover {
+            background: var(--color-background);
+            border-style: solid;
+            border-color: var(--color-primary);
+            color: var(--color-primary);
+        }
+
+    /* Action buttons */
+    .form-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-top: 2rem;
+    }
+
+    .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.875rem 1.5rem;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-family: inherit;
+    }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+    .btn-primary {
+        background: var(--color-primary);
+        color: white;
+    }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--color-primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+    .btn-danger {
+        background: var(--color-error);
+        color: white;
+    }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #b91c1c;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+        }
+
+    .btn-secondary {
+        background: transparent;
+        color: var(--color-text-secondary);
+        border: 1px solid var(--color-border);
+    }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: var(--color-background);
+            border-color: var(--color-text-secondary);
+        }
+
+    .btn-spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-top-color: white;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Responsive */
+    @@media (max-width: 1024px) {
+        .form-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .sidebar-column {
+            order: 2;
+        }
+
+        .main-column {
+            order: 1;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .editor-container {
+            padding: 1.5rem;
+        }
+
+        .editor-header {
+            padding: 1.5rem 1.5rem 1rem;
+        }
+
+            .editor-header h1 {
+                font-size: 1.5rem;
+            }
+
+        .main-column .form-section,
+        .sidebar-column .form-section {
+            padding: 1.25rem;
+        }
+
+        .form-actions {
+            position: sticky;
+            bottom: 0;
+            background: var(--color-surface);
+            padding: 1rem;
+            margin: 0 -1.25rem -1.25rem;
+            border-top: 1px solid var(--color-border);
+        }
+    }
+
+    /* Dark theme - Complete implementation */
+    .entry-editor.dark-mode {
+        background-color: #111827;
+    }
+
+    .dark-mode .editor-header {
+        background-color: #1f2937;
+        border-color: #374151;
+    }
+
+        .dark-mode .editor-header h1 {
+            color: #f3f4f6;
+        }
+
+    .dark-mode .breadcrumb a {
+        color: #3b82f6;
+    }
+
+    .dark-mode .breadcrumb span,
+    .dark-mode .entry-date {
+        color: #9ca3af;
+    }
+
+    .dark-mode .notification {
+        margin-left: 2rem;
+        margin-right: 2rem;
+    }
+
+    .dark-mode .form-section {
+        background-color: #1f2937;
+        border-color: #374151;
+    }
+
+    .dark-mode .form-label {
+        color: #f3f4f6;
+    }
+
+    .dark-mode .form-description {
+        color: #9ca3af;
+    }
+
+    .dark-mode .btn-preview-toggle {
+        background-color: #374151;
+        border-color: #4b5563;
+        color: #d1d5db;
+    }
+
+        .dark-mode .btn-preview-toggle:hover {
+            background-color: #4b5563;
+            border-color: #3b82f6;
+            color: #3b82f6;
+        }
+
+    .dark-mode .input-field,
+    .dark-mode .select-field,
+    .dark-mode .tag-input-field {
+        background-color: #374151;
+        border-color: #4b5563;
+        color: #f3f4f6;
+    }
+
+        .dark-mode .input-field::placeholder,
+        .dark-mode .tag-input-field::placeholder {
+            color: #6b7280;
+        }
+
+    .dark-mode .editor-field {
+        background-color: #374151;
+        border-color: #4b5563;
+    }
+
+    .dark-mode .markdown-preview {
+        background-color: #1f2937;
+        border-color: #374151;
+        color: #d1d5db;
+    }
+
+        .dark-mode .markdown-preview h1,
+        .dark-mode .markdown-preview h2,
+        .dark-mode .markdown-preview h3 {
+            color: #f3f4f6;
+        }
+
+        .dark-mode .markdown-preview code,
+        .dark-mode .markdown-preview pre {
+            background-color: #374151;
+        }
+
+    .dark-mode .word-count {
+        color: #9ca3af;
+    }
+
+    .dark-mode .mood-group {
+        border-color: #4b5563;
+    }
+
+    .dark-mode .mood-group-header.positive {
+        background-color: #064e3b;
+        color: #34d399;
+    }
+
+    .dark-mode .mood-group-header.neutral {
+        background-color: #312e81;
+        color: #818cf8;
+    }
+
+    .dark-mode .mood-group-header.negative {
+        background-color: #78350f;
+        color: #fbbf24;
+    }
+
+    .dark-mode .mood-radio:not(.selected) {
+        color: #d1d5db;
+    }
+
+        .dark-mode .mood-radio:not(.selected):hover {
+            background-color: #374151;
+        }
+
+    .dark-mode .tag-checkbox:not(.selected) {
+        background-color: #374151;
+        border-color: #4b5563;
+        color: #d1d5db;
+    }
+
+        .dark-mode .tag-checkbox:not(.selected):hover {
+            background-color: #4b5563;
+            border-color: #3b82f6;
+        }
+
+    .dark-mode .suggestions-label {
+        color: #6b7280;
+    }
+
+    .dark-mode .tag-suggestion {
+        background-color: transparent;
+        border-color: #4b5563;
+        color: #9ca3af;
+    }
+
+        .dark-mode .tag-suggestion:hover {
+            background-color: #374151;
+            border-color: #3b82f6;
+            color: #3b82f6;
+        }
+
+    .dark-mode .btn-secondary {
+        border-color: #4b5563;
+        color: #d1d5db;
+    }
+
+        .dark-mode .btn-secondary:hover:not(:disabled) {
+            background-color: #374151;
+            border-color: #6b7280;
+        }
+</style>
+
+@code {
+    // Service instances
+    private AuthService? authService;
+    private JournalService? journalService;
+
+    // Form model
+    private EntryModel entryModel = new();
+
+    // Status messages
+    private string? successMessage;
+    private string? errorMessage;
+
+    // State management
+    private bool isSaving = false;
+    private bool isEditMode = false;
+    private bool showPreview = false;
+
+    // Tag input
+    private string newTag = "";
+    private int? currentEntryId;
+
+    // Initialize services and load today's entry
+    protected override async Task OnInitializedAsync()
+    {
+        authService = serviceProvider.GetService(typeof(AuthService)) as AuthService;
+        journalService = serviceProvider.GetService(typeof(JournalService)) as JournalService;
+
+        if (authService?.IsAuthenticated != true)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        if (journalService == null)
+        {
+            errorMessage = "Journal service not available";
+            return;
+        }
+
+        await LoadTodayEntry();
+    }
+
+    // Initialize Quill editor after render
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Pass DotNetObjectReference to JS
+            await JSRuntime.InvokeVoidAsync(
+                "initializeQuill",
+                "quillEditor",
+                DotNetObjectReference.Create(this)
+            );
+
+            if (isEditMode && !string.IsNullOrEmpty(entryModel.Content))
+            {
+                await JSRuntime.InvokeVoidAsync("setQuillContent", entryModel.Content);
+            }
+        }
+    }
+
+    // Called from JavaScript when Quill content changes
+    [JSInvokable]
+    public void UpdateContentFromQuill(string html)
+    {
+        entryModel.Content = html;
+    }
+
+    // Toggle between edit and preview mode
+    private async Task TogglePreview()
+    {
+        if (!showPreview)
+        {
+            // Switching to preview - get latest content from Quill
+            entryModel.Content = await JSRuntime.InvokeAsync<string>("getQuillContent");
+        }
+        showPreview = !showPreview;
+    }
+
+    // Convert HTML to markdown-style formatting
+    private string ConvertToMarkdown(string html)
+    {
+        if (string.IsNullOrEmpty(html)) return "";
+
+        // Basic HTML to markdown conversion
+        var markdown = html
+            .Replace("<p>", "")
+            .Replace("</p>", "<br/><br/>")
+            .Replace("<br>", "<br/>")
+            .Replace("<strong>", "<b>")
+            .Replace("</strong>", "</b>")
+            .Replace("<em>", "<i>")
+            .Replace("</em>", "</i>")
+            .Replace("<h1>", "<h1>")
+            .Replace("<h2>", "<h2>")
+            .Replace("<h3>", "<h3>")
+            .Replace("<ul>", "<ul>")
+            .Replace("<ol>", "<ol>")
+            .Replace("<li>", "<li>")
+            .Trim();
+
+        return markdown;
+    }
+
+    // Load today's entry if it exists
+    private async Task LoadTodayEntry()
+    {
+        if (journalService == null) return;
+
+        var entry = await journalService.GetEntryByDateAsync(DateTime.Today);
+
+        if (entry != null)
+        {
+            isEditMode = true;
+            currentEntryId = entry.EntryId;
+
+            entryModel.Title = entry.Title;
+            entryModel.Content = entry.Content;
+            entryModel.PrimaryMood = entry.PrimaryMood;
+            entryModel.SecondaryMoodsList = entry.SecondaryMoodList;
+            entryModel.Category = entry.Category;
+            entryModel.TagsList = entry.TagList;
+        }
+    }
+
+    // Save or update entry
+    private async Task HandleSave()
+    {
+        if (journalService == null)
+        {
+            errorMessage = "Journal service not available";
+            return;
+        }
+
+        isSaving = true;
+
+        entryModel.Content = await JSRuntime.InvokeAsync<string>("getQuillContent");
+        errorMessage = null;
+        successMessage = null;
+
+        var entry = new JournalEntry
+        {
+            Title = entryModel.Title,
+            Content = entryModel.Content,
+            EntryDate = DateTime.Today,
+            PrimaryMood = entryModel.PrimaryMood,
+            SecondaryMoodList = entryModel.SecondaryMoodsList,
+            Category = entryModel.Category,
+            TagList = entryModel.TagsList
+        };
+
+        var result = isEditMode && currentEntryId.HasValue
+            ? await journalService.UpdateEntryAsync(
+                new JournalEntry
+                {
+                    EntryId = currentEntryId.Value,
+                    Title = entry.Title,
+                    Content = entry.Content,
+                    EntryDate = entry.EntryDate,
+                    PrimaryMood = entry.PrimaryMood,
+                    SecondaryMoods = string.Join(",", entry.SecondaryMoodList),
+                    Category = entry.Category,
+                    Tags = string.Join(",", entry.TagList)
+                })
+            : await journalService.CreateEntryAsync(entry);
+
+        if (result.Success)
+        {
+            successMessage = result.Message;
+            if (!isEditMode)
+            {
+                isEditMode = true;
+                await LoadTodayEntry();
+            }
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+
+        isSaving = false;
+    }
+
+    // Delete current entry
+    private async Task HandleDelete()
+    {
+        if (!currentEntryId.HasValue || journalService == null) return;
+
+        if (!await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete this entry?"))
+            return;
+
+        var result = await journalService.DeleteEntryAsync(currentEntryId.Value);
+
+        if (result.Success)
+        {
+            Navigation.NavigateTo("/dashboard");
+        }
+        else
+        {
+            errorMessage = result.Message;
+        }
+    }
+
+    // Toggle secondary mood selection (max 2)
+    private void ToggleSecondaryMood(string mood)
+    {
+        if (entryModel.SecondaryMoodsList.Contains(mood))
+            entryModel.SecondaryMoodsList.Remove(mood);
+        else if (entryModel.SecondaryMoodsList.Count < 2)
+            entryModel.SecondaryMoodsList.Add(mood);
+    }
+
+    // Add tag to list
+    private void AddTag(string tag)
+    {
+        if (!entryModel.TagsList.Contains(tag))
+            entryModel.TagsList.Add(tag);
+    }
+
+    // Remove tag from list
+    private void RemoveTag(string tag)
+    {
+        entryModel.TagsList.Remove(tag);
+    }
+
+    // Handle Enter key in tag input
+    private void HandleTagKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(newTag))
+        {
+            AddTag(newTag.Trim());
+            newTag = "";
+        }
+    }
+
+    // Calculate word count from content
+    private int GetWordCount()
+    {
+        if (string.IsNullOrWhiteSpace(entryModel.Content)) return 0;
+
+        return entryModel.Content
+            .Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries)
+            .Length;
+    }
+
+    // Entry form validation model
+    public class EntryModel
+    {
+        [Required(ErrorMessage = "Title is required")]
+        public string Title { get; set; } = "";
+
+        [Required(ErrorMessage = "Content is required")]
+        public string Content { get; set; } = "";
+
+        [Required(ErrorMessage = "Please select a mood")]
+        public string PrimaryMood { get; set; } = "";
+
+        public List<string> SecondaryMoodsList { get; set; } = new();
+
+        public string? Category { get; set; }
+
+        public List<string> TagsList { get; set; } = new();
+    }
+}

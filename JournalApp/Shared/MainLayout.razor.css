@@ -1,0 +1,73 @@
+﻿/* ===========================
+   SIDEBAR (THEME AWARE)
+   =========================== */
+
+body[data-theme="dark"] .sidebar {
+    background-color: #0f172a; /* dark slate */
+    color: #ffffff;
+}
+
+body[data-theme="light"] .sidebar {
+    background-color: #ffffff;
+    color: #111827;
+}
+
+/* remove gradient completely */
+.sidebar {
+    width: 250px;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+}
+
+/* ===========================
+   USER INFO
+   =========================== */
+
+/* ===========================
+   USER NAME VISIBILITY FIX
+   =========================== */
+
+/* LIGHT MODE — make name BLACK */
+body[data-theme="light"] .top-row h5,
+body[data-theme="light"] .top-row small {
+    color: #111827 !important; /* visible black */
+    opacity: 1 !important;
+}
+
+/* DARK MODE — keep name WHITE */
+body[data-theme="dark"] .top-row h5,
+body[data-theme="dark"] .top-row small {
+    color: #ffffff !important;
+    opacity: 0.9;
+}
+
+}
+
+/* ===========================
+   NAV LINKS
+   =========================== */
+
+body[data-theme="dark"] .nav-link {
+    color: rgba(255,255,255,0.85);
+}
+
+body[data-theme="light"] .nav-link {
+    color: #1f2937;
+}
+
+.nav-link:hover {
+    background-color: rgba(37, 99, 235, 0.1);
+}
+
+body[data-theme="dark"] .nav-link.active {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+
+body[data-theme="light"] .nav-link.active {
+    background-color: #2563eb;
+    color: #ffffff;
+}

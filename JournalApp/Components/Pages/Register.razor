@@ -1,0 +1,583 @@
+﻿@* File: Pages/Register.razor *@
+@page "/register"
+
+@* Service Injections *@
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+@* Main Registration Container - Full screen with grey gradient background *@
+<div class="register-container">
+    <div class="register-content">
+        @* Branding Section - App logo and tagline *@
+        <div class="branding-section">
+            <div class="brand-logo">
+                @* Journal book icon *@
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+            </div>
+            <h1>Journal App</h1>
+            <p class="tagline">Start your journaling journey today</p>
+        </div>
+
+        @* Registration Card - Main form container *@
+        <div class="register-card">
+            @* Card Header - Welcome message *@
+            <div class="card-header">
+                <h2>Create Account</h2>
+                <p>Join thousands of people journaling their stories</p>
+            </div>
+
+            @* Error Alert - Shows when registration fails *@
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-error">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+                    </svg>
+                    <span>@errorMessage</span>
+                </div>
+            }
+
+            @* Registration Form - All input fields *@
+            <EditForm Model="registerModel" OnValidSubmit="HandleRegister">
+                <DataAnnotationsValidator />
+
+                @* Username Field - Required *@
+                <div class="form-field">
+                    <label class="field-label">
+                        Username
+                        <span class="required">*</span>
+                    </label>
+                    <div class="input-wrapper">
+                        @* User icon *@
+                        <svg class="input-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
+                        </svg>
+                        <InputText @bind-Value="registerModel.Username"
+                                   class="input-field-control"
+                                   placeholder="Choose a username"
+                                   autocomplete="username" />
+                    </div>
+                    <ValidationMessage For="@(() => registerModel.Username)" class="field-error" />
+                </div>
+
+                @* Password Fields Row - Two column layout (responsive) *@
+                <div class="form-row">
+                    @* Password Field - Required, minimum 6 characters *@
+                    <div class="form-field">
+                        <label class="field-label">
+                            Password
+                            <span class="required">*</span>
+                        </label>
+                        <div class="input-wrapper">
+                            @* Lock icon *@
+                            <svg class="input-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                            </svg>
+                            <InputText type="password"
+                                       @bind-Value="registerModel.Password"
+                                       class="input-field-control"
+                                       placeholder="Min 6 characters"
+                                       autocomplete="new-password" />
+                        </div>
+                        <ValidationMessage For="@(() => registerModel.Password)" class="field-error" />
+                    </div>
+
+                    @* Confirm Password Field - Must match password *@
+                    <div class="form-field">
+                        <label class="field-label">
+                            Confirm Password
+                            <span class="required">*</span>
+                        </label>
+                        <div class="input-wrapper">
+                            @* Shield/check icon *@
+                            <svg class="input-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                            </svg>
+                            <InputText type="password"
+                                       @bind-Value="registerModel.ConfirmPassword"
+                                       class="input-field-control"
+                                       placeholder="Confirm password"
+                                       autocomplete="new-password" />
+                        </div>
+                        <ValidationMessage For="@(() => registerModel.ConfirmPassword)" class="field-error" />
+                    </div>
+                </div>
+
+                <div class="optional-section">
+                    <div class="section-divider">
+                        <span>Optional Information</span>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Full Name</label>
+                        <div class="input-wrapper">
+                            <svg class="input-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z" />
+                            </svg>
+                            <InputText @bind-Value="registerModel.FullName"
+                                       class="input-field-control"
+                                       placeholder="Your full name" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label">Email</label>
+                        <div class="input-wrapper">
+                            <svg class="input-icon" width="18" height="18" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
+                                <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
+                            </svg>
+                            <InputText type="email"
+                                       @bind-Value="registerModel.Email"
+                                       class="input-field-control"
+                                       placeholder="your.email@example.com"
+                                       autocomplete="email" />
+                        </div>
+                        <ValidationMessage For="@(() => registerModel.Email)" class="field-error" />
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" disabled="@isLoading">
+                    @if (isLoading)
+                    {
+                        <span class="btn-spinner"></span>
+                        <span>Creating Account...</span>
+                    }
+                    else
+                    {
+                        <span>Create Account</span>
+                    }
+                </button>
+            </EditForm>
+
+            <div class="card-footer">
+                <p>Already have an account? <NavLink href="/login">Sign in</NavLink></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    :root {
+        --color-primary: #2563eb;
+        --color-primary-hover: #1d4ed8;
+        --color-error: #dc2626;
+        --color-error-bg: #fee2e2;
+        --color-background: #f9fafb;
+        --color-surface: #ffffff;
+        --color-border: #e5e7eb;
+        --color-text: #111827;
+        --color-text-secondary: #6b7280;
+        --color-text-tertiary: #9ca3af;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    /* Full-screen container with plain white background */
+    .register-container {
+        min-height: 100vh;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+    }
+
+    .register-content {
+        width: 100%;
+        max-width: 520px;
+    }
+
+    /* Branding Section */
+    /* Branding section with logo and tagline */
+    .branding-section {
+        text-align: center;
+        margin-bottom: 2rem;
+        color: #111827;
+    }
+
+    .brand-logo {
+        width: 80px;
+        height: 80px;
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1.5rem;
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
+        color: white;
+    }
+
+    .branding-section h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+        letter-spacing: -0.02em;
+    }
+
+    .tagline {
+        font-size: 1rem;
+        opacity: 0.95;
+        font-weight: 400;
+    }
+
+    /* Register Card */
+    .register-card {
+        background: var(--color-surface);
+        border-radius: 16px;
+        padding: 2.5rem;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+
+    .card-header {
+        margin-bottom: 2rem;
+    }
+
+        .card-header h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--color-text);
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .card-header p {
+            font-size: 0.9375rem;
+            color: var(--color-text-secondary);
+        }
+
+    /* Alerts */
+    .alert {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem;
+        border-radius: 10px;
+        margin-bottom: 1.5rem;
+        font-size: 0.9375rem;
+        font-weight: 500;
+        animation: slideDown 0.3s ease;
+    }
+
+    @@keyframes slideDown {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .alert-error {
+        background: var(--color-error-bg);
+        color: var(--color-error);
+        border: 1px solid var(--color-error);
+    }
+
+    /* Form Fields */
+    .form-field {
+        margin-bottom: 1.25rem;
+    }
+
+    .form-row {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+    }
+
+    .field-label {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-text);
+        margin-bottom: 0.5rem;
+    }
+
+    .required {
+        color: var(--color-error);
+    }
+
+    .input-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .input-icon {
+        position: absolute;
+        left: 1rem;
+        color: var(--color-text-tertiary);
+        pointer-events: none;
+    }
+
+    .input-field-control {
+        width: 100%;
+        padding: 0.875rem 1rem 0.875rem 3rem;
+        font-size: 0.9375rem;
+        color: var(--color-text);
+        background: var(--color-surface);
+        border: 2px solid var(--color-border);
+        border-radius: 10px;
+        transition: all 0.2s;
+        font-family: inherit;
+    }
+
+        .input-field-control:focus {
+            outline: none;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+        }
+
+        .input-field-control::placeholder {
+            color: var(--color-text-tertiary);
+        }
+
+    .field-error {
+        display: block;
+        color: var(--color-error);
+        font-size: 0.8125rem;
+        font-weight: 500;
+        margin-top: 0.5rem;
+    }
+
+    /* Optional Section */
+    .optional-section {
+        margin-top: 2rem;
+        padding-top: 2rem;
+        border-top: 1px solid var(--color-border);
+    }
+
+    .section-divider {
+        text-align: center;
+        margin-bottom: 1.5rem;
+    }
+
+        .section-divider span {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--color-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: var(--color-surface);
+            padding: 0 1rem;
+            position: relative;
+        }
+
+        .section-divider::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--color-border);
+            z-index: -1;
+        }
+
+    /* Buttons */
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.875rem 1.75rem;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-family: inherit;
+    }
+
+    .btn-primary {
+        background: var(--color-primary);
+        color: white;
+    }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--color-primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+    .btn-block {
+        width: 100%;
+        margin-top: 1rem;
+    }
+
+    .btn-spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-top-color: white;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Card Footer */
+    .card-footer {
+        margin-top: 2rem;
+        padding-top: 2rem;
+        border-top: 1px solid var(--color-border);
+        text-align: center;
+    }
+
+        .card-footer p {
+            font-size: 0.9375rem;
+            color: var(--color-text-secondary);
+        }
+
+        .card-footer a {
+            color: var(--color-primary);
+            font-weight: 600;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+            .card-footer a:hover {
+                color: var(--color-primary-hover);
+                text-decoration: underline;
+            }
+
+    /* Responsive */
+    @@media (max-width: 580px) {
+        .register-container {
+            padding: 1rem;
+        }
+
+        .register-card {
+            padding: 2rem 1.5rem;
+        }
+
+        .branding-section h1 {
+            font-size: 1.75rem;
+        }
+
+        .card-header h2 {
+            font-size: 1.5rem;
+        }
+
+        .brand-logo {
+            width: 64px;
+            height: 64px;
+        }
+
+        .form-row {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+@code {
+    // COMPONENT STATE
+
+    // Registration form data model
+    private RegisterModel registerModel = new();
+
+    // Error message to display when registration fails
+    private string? errorMessage;
+
+    // Loading state flag to disable button during registration
+    private bool isLoading = false;
+
+    // EVENT HANDLERS
+
+    /// <summary>
+    /// Handles the registration form submission
+    /// Validates inputs and creates new user account
+    /// </summary>
+    private async Task HandleRegister()
+    {
+        // Set loading state and clear previous error
+        isLoading = true;
+        errorMessage = null;
+
+        // Trim whitespace from inputs
+        registerModel.Username = registerModel.Username!.Trim();
+        registerModel.Email = registerModel.Email?.Trim();
+
+        // Validate password confirmation
+        if (registerModel.Password != registerModel.ConfirmPassword)
+        {
+            errorMessage = "Passwords do not match";
+            isLoading = false;
+            return;
+        }
+
+        // Call registration service
+        var result = await AuthService.RegisterAsync(
+            registerModel.Username,
+            registerModel.Password,
+            registerModel.Email,
+            registerModel.FullName
+        );
+
+        if (result.Success)
+        {
+            // Brief delay before redirect
+            await Task.Delay(300);
+
+            // Navigate to login page with success flag
+            Navigation.NavigateTo("/login?registered=true");
+        }
+        else
+        {
+            // Display error message from service
+            errorMessage = result.Message;
+        }
+
+        // Reset loading state
+        isLoading = false;
+    }
+
+    // DATA MODELS
+
+    /// <summary>
+    /// Registration form data model with validation attributes
+    /// </summary>
+    public class RegisterModel
+    {
+        // Required field: Username (minimum 3 characters)
+        [Required(ErrorMessage = "Username is required")]
+        [MinLength(3, ErrorMessage = "Username must be at least 3 characters")]
+        public string Username { get; set; } = "";
+
+        // Required field: Password (minimum 6 characters)
+        [Required(ErrorMessage = "Password is required")]
+        [MinLength(6, ErrorMessage = "Password must be at least 6 characters")]
+        public string Password { get; set; } = "";
+
+        // Required field: Password confirmation
+        [Required(ErrorMessage = "Please confirm your password")]
+        public string ConfirmPassword { get; set; } = "";
+
+        // Optional field: Full name
+        public string? FullName { get; set; }
+
+        // Optional field: Email (must be valid email format)
+        [EmailAddress(ErrorMessage = "Invalid email address")]
+        public string? Email { get; set; }
+    }
+}

@@ -1,0 +1,168 @@
+﻿/* File: wwwroot/css/themes.css */
+
+/* Light Theme (Default) */
+:root, [data-theme="light"] {
+    --bg-primary: #f9fafb;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #f3f4f6;
+    --text-primary: #1f2937;
+    --text-secondary: #6b7280;
+    --text-tertiary: #9ca3af;
+    --border-color: #e5e7eb;
+    --sidebar-bg: linear-gradient(180deg, #2563eb 0%, #1e40af 100%);
+    --sidebar-text: #ffffff;
+    --sidebar-hover: rgba(255,255,255,0.1);
+    --card-bg: #ffffff;
+    --card-shadow: rgba(0,0,0,0.05);
+    --input-bg: #ffffff;
+    --input-border: #e5e7eb;
+    --button-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --info: #3b82f6;
+}
+
+/* Dark Theme */
+[data-theme="dark"] {
+    --bg-primary: #111827;
+    --bg-secondary: #1f2937;
+    --bg-tertiary: #374151;
+    --text-primary: #f9fafb;
+    --text-secondary: #d1d5db;
+    --text-tertiary: #9ca3af;
+    --border-color: #374151;
+    --sidebar-bg: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    --sidebar-text: #f1f5f9;
+    --sidebar-hover: rgba(255,255,255,0.05);
+    --card-bg: #1f2937;
+    --card-shadow: rgba(0,0,0,0.3);
+    --input-bg: #374151;
+    --input-border: #4b5563;
+    --button-primary: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --info: #60a5fa;
+}
+
+/* Apply theme variables globally */
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Main content area */
+.content {
+    background: var(--bg-primary);
+}
+
+/* Cards */
+.card, .stat-card, .entry-card, .chart-section,
+.settings-card, .auth-card, .result-card {
+    background: var(--card-bg) !important;
+    box-shadow: 0 2px 8px var(--card-shadow) !important;
+    color: var(--text-primary);
+}
+
+/* Text colors */
+h1, h2, h3, h4, h5, h6 {
+    color: var(--text-primary) !important;
+}
+
+p, span, div {
+    color: var(--text-primary);
+}
+
+.text-secondary {
+    color: var(--text-secondary) !important;
+}
+
+/* Inputs */
+.form-control, input, textarea, select {
+    background-color: var(--input-bg) !important;
+    border-color: var(--input-border) !important;
+    color: var(--text-primary) !important;
+}
+
+    .form-control:focus {
+        border-color: #667eea !important;
+    }
+
+/* Borders */
+.border, [style*="border"] {
+    border-color: var(--border-color) !important;
+}
+
+/* Top bar */
+.top-bar {
+    background: var(--card-bg) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+/* Sidebar - keep original styling */
+.sidebar {
+    background: var(--sidebar-bg) !important;
+}
+
+    .sidebar .nav-link {
+        color: var(--sidebar-text) !important;
+    }
+
+        .sidebar .nav-link:hover {
+            background-color: var(--sidebar-hover) !important;
+        }
+
+/* Stats and info boxes */
+.stat-box, .info-card {
+    background: var(--card-bg) !important;
+}
+
+/* Empty states */
+.empty-state {
+    background: var(--card-bg) !important;
+}
+
+/* Tables and lists */
+table {
+    background: var(--card-bg) !important;
+}
+
+tr {
+    border-color: var(--border-color) !important;
+}
+
+/* Loading states */
+.loading {
+    color: var(--text-secondary) !important;
+}
+
+/* Theme preview boxes */
+.theme-preview.light {
+    background: #ffffff !important;
+}
+
+.theme-preview.dark {
+    background: #1f2937 !important;
+}
+
+/* Smooth transitions for theme changes */
+* {
+    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+/* ===== Sidebar user name fix (LIGHT MODE ONLY) ===== */
+:root .sidebar .user-name,
+[data-theme="light"] .sidebar .user-name {
+    color: #000000 !important;
+    font-weight: 600;
+}
+
+/* Optional: subtitle (Aarya) slightly muted */
+:root .sidebar .user-role,
+[data-theme="light"] .sidebar .user-role {
+    color: #374151 !important;
+}
+
+

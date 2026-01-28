@@ -1,0 +1,818 @@
+﻿@* File: Pages/Analytics.razor *@
+@page "/analytics"
+
+@* Import necessary namespaces for services and models *@
+@using JournalApp.Data.Services
+@using JournalApp.Data.Models
+@using Microsoft.Extensions.DependencyInjection
+
+@* Inject required services for dependency injection *@
+@inject IServiceProvider serviceProvider
+@inject IJSRuntime JS
+@inject AuthService AuthService
+
+<PageTitle>Analytics</PageTitle>
+
+@* Main analytics page container with dark mode support *@
+<div class="analytics-page @(AuthService.CurrentUser?.Theme == "Dark" ? "dark-mode" : "")">
+
+    @* Page header section with title and date filter *@
+    <div class="page-header">
+        <div class="header-content">
+            <div class="header-left">
+                <h1>Analytics & Insights</h1>
+                <p class="header-description">Track your journaling patterns and progress</p>
+            </div>
+
+            @* Dropdown to filter analytics by time period *@
+            <div class="date-filter">
+                <label class="filter-label">Time Period</label>
+                <select @onchange="OnPeriodChange" class="filter-select">
+                    <option value="7">Last 7 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                    <option value="365">Last year</option>
+                    <option value="0">All time</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    @* Show loading spinner while fetching data *@
+    @if (isLoading)
+    {
+        <div class="loading-container">
+            <div class="spinner"></div>
+            <p>Loading analytics...</p>
+        </div>
+    }
+    else
+    {
+        <div class="analytics-container">
+
+            @* Stats overview cards - displays key metrics *@
+            <div class="stats-grid">
+
+                @* Current streak card - shows consecutive days of journaling *@
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon-wrapper streak">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                            </svg>
+                        </div>
+                        <span class="stat-badge">Active</span>
+                    </div>
+                    <div class="stat-body">
+                        <div class="stat-value">@currentStreak</div>
+                        <div class="stat-label">Day Streak</div>
+                    </div>
+                </div>
+
+                @* Longest streak card - shows the best streak achieved *@
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon-wrapper record">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                            </svg>
+                        </div>
+                        <span class="stat-badge record">Record</span>
+                    </div>
+                    <div class="stat-body">
+                        <div class="stat-value">@longestStreak</div>
+                        <div class="stat-label">Best Streak</div>
+                    </div>
+                </div>
+
+                @* Total entries card - shows total number of journal entries *@
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon-wrapper entries">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" />
+                            </svg>
+                        </div>
+                        <span class="stat-badge entries">Total</span>
+                    </div>
+                    <div class="stat-body">
+                        <div class="stat-value">@totalEntries</div>
+                        <div class="stat-label">Entries</div>
+                    </div>
+                </div>
+
+                @* Average word count card - shows average words per entry *@
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon-wrapper words">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+                            </svg>
+                        </div>
+                        <span class="stat-badge words">Average</span>
+                    </div>
+                    <div class="stat-body">
+                        <div class="stat-value">@avgWordCount</div>
+                        <div class="stat-label">Words/Entry</div>
+                    </div>
+                </div>
+            </div>
+
+            @* Charts section - displays mood and word count visualizations *@
+            <div class="charts-grid">
+
+                @* Mood distribution pie/donut chart *@
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h2>Mood Distribution</h2>
+                        <span class="chart-subtitle">How you've been feeling</span>
+                    </div>
+                    <div class="chart-content">
+                        <canvas id="moodChart"></canvas>
+                    </div>
+                </div>
+
+                @* Most frequent mood display - shows the emotion you felt most *@
+                <div class="chart-card highlight-card">
+                    <div class="chart-header">
+                        <h2>Most Frequent Mood</h2>
+                        <span class="chart-subtitle">Your primary emotion</span>
+                    </div>
+                    <div class="mood-display">
+                        <div class="mood-emoji-large">@GetMoodEmoji(mostFrequentMood)</div>
+                        <div class="mood-name-large">@mostFrequentMood</div>
+                    </div>
+                </div>
+            </div>
+
+            @* Tags section - displays most used tags with progress bars *@
+            <div class="chart-card full-width">
+                <div class="chart-header">
+                    <h2>Most Used Tags</h2>
+                    <span class="chart-subtitle">Your common themes</span>
+                </div>
+
+                @* Show tags if available, otherwise show empty state *@
+                @if (topTags.Any())
+                {
+                    <div class="tags-list">
+                        @foreach (var tag in topTags)
+                        {
+                            <div class="tag-row">
+                                <div class="tag-info">
+                                    <span class="tag-name">@tag.Key</span>
+                                    <span class="tag-count">@tag.Value uses</span>
+                                </div>
+                                @* Progress bar showing tag usage relative to most used tag *@
+                                <div class="tag-bar-wrapper">
+                                    <div class="tag-bar-fill" style="width:@GetTagPercentage(tag.Value)%"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-chart">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                        </svg>
+                        <p>No tags used yet</p>
+                    </div>
+                }
+            </div>
+
+            @* Word count trend line chart - shows writing volume over time *@
+            <div class="chart-card full-width">
+                <div class="chart-header">
+                    <h2>Word Count Trend</h2>
+                    <span class="chart-subtitle">Your writing volume over time</span>
+                </div>
+                <div class="chart-content">
+                    <canvas id="wordTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    /* CSS Variables for easy theme customization */
+    :root {
+        --color-primary: #2563eb;
+        --color-background: #f9fafb;
+        --color-surface: #ffffff;
+        --color-border: #e5e7eb;
+        --color-text: #111827;
+        --color-text-secondary: #6b7280;
+        --color-text-tertiary: #9ca3af;
+        --color-streak: #f59e0b;
+        --color-record: #8b5cf6;
+        --color-entries: #10b981;
+        --color-words: #3b82f6;
+    }
+
+    /* Reset box-sizing for all elements */
+    * {
+        box-sizing: border-box;
+    }
+
+    /* Main page container */
+    .analytics-page {
+        min-height: 100vh;
+        background: var(--color-background);
+    }
+
+    /* Page header styling */
+    .page-header {
+        background: var(--color-surface);
+        border-bottom: 1px solid var(--color-border);
+        padding: 2rem;
+    }
+
+    .header-content {
+        max-width: 1400px;
+        margin: 0 auto;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+    }
+
+    .header-left h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--color-text);
+        margin: 0 0 0.5rem 0;
+        letter-spacing: -0.02em;
+    }
+
+    .header-description {
+        font-size: 1rem;
+        color: var(--color-text-secondary);
+        margin: 0;
+    }
+
+    /* Date filter dropdown styling */
+    .date-filter {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .filter-label {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-text);
+    }
+
+    /* Custom styled select dropdown */
+    .filter-select {
+        padding: 0.625rem 2.5rem 0.625rem 1rem;
+        font-size: 0.9375rem;
+        color: var(--color-text);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-family: inherit;
+        appearance: none;
+        /* Custom dropdown arrow using SVG */
+        background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%236B7280' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 1rem center;
+    }
+
+        .filter-select:focus {
+            outline: none;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+    /* Loading state with spinner */
+    .loading-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 50vh;
+        gap: 1rem;
+    }
+
+    /* Animated loading spinner */
+    .spinner {
+        width: 48px;
+        height: 48px;
+        border: 4px solid var(--color-border);
+        border-top-color: var(--color-primary);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .loading-container p {
+        color: var(--color-text-secondary);
+        font-size: 1rem;
+    }
+
+    /* Main analytics content container */
+    .analytics-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+    }
+
+    /* Grid layout for stat cards (4 cards in a row) */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    /* Individual stat card styling */
+    .stat-card {
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 12px;
+        padding: 1.5rem;
+        transition: all 0.3s;
+    }
+
+        /* Hover effect - card lifts up */
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+    .stat-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+
+    /* Icon wrapper with gradient backgrounds */
+    .stat-icon-wrapper {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+    }
+
+        /* Different gradient colors for each stat type */
+        .stat-icon-wrapper.streak {
+            background: linear-gradient(135deg, var(--color-streak) 0%, #ea580c 100%);
+        }
+
+        .stat-icon-wrapper.record {
+            background: linear-gradient(135deg, var(--color-record) 0%, #7c3aed 100%);
+        }
+
+        .stat-icon-wrapper.entries {
+            background: linear-gradient(135deg, var(--color-entries) 0%, #059669 100%);
+        }
+
+        .stat-icon-wrapper.words {
+            background: linear-gradient(135deg, var(--color-words) 0%, #2563eb 100%);
+        }
+
+    /* Small badges on stat cards */
+    .stat-badge {
+        padding: 0.375rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        background: var(--color-streak);
+        color: white;
+    }
+
+        /* Badge colors matching stat types */
+        .stat-badge.record {
+            background: var(--color-record);
+        }
+
+        .stat-badge.entries {
+            background: var(--color-entries);
+        }
+
+        .stat-badge.words {
+            background: var(--color-words);
+        }
+
+    .stat-body {
+        margin-top: 0.5rem;
+    }
+
+    /* Large number display for stat values */
+    .stat-value {
+        font-size: 2.25rem;
+        font-weight: 800;
+        color: var(--color-text);
+        line-height: 1;
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-label {
+        font-size: 0.875rem;
+        color: var(--color-text-secondary);
+        font-weight: 500;
+    }
+
+    /* Grid layout for charts (2 columns) */
+    .charts-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    /* Chart card container */
+    .chart-card {
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: 12px;
+        padding: 1.75rem;
+    }
+
+        /* Full-width chart cards (spans all columns) */
+        .chart-card.full-width {
+            grid-column: 1 / -1;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Highlighted card variant */
+        .chart-card.highlight-card {
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            color: var(--color-text);
+        }
+
+    .chart-header {
+        margin-bottom: 1.5rem;
+    }
+
+        .chart-header h2 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--color-text);
+            margin: 0 0 0.375rem 0;
+        }
+
+    .highlight-card .chart-header h2 {
+        color: var(--color-text);
+    }
+
+    .chart-subtitle {
+        font-size: 0.875rem;
+        color: var(--color-text-secondary);
+    }
+
+    .highlight-card .chart-subtitle {
+        color: var(--color-text-secondary);
+    }
+
+    .chart-content {
+        position: relative;
+    }
+
+        /* Limit canvas height for charts */
+        .chart-content canvas {
+            max-height: 300px;
+        }
+
+    /* Large mood emoji display */
+    .mood-display {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 0;
+    }
+
+    .mood-emoji-large {
+        font-size: 5rem;
+        margin-bottom: 1rem;
+    }
+
+    .mood-name-large {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: var(--color-text);
+    }
+
+    /* Tags list with progress bars */
+    .tags-list {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .tag-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .tag-info {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .tag-name {
+        font-size: 0.9375rem;
+        font-weight: 600;
+        color: var(--color-text);
+    }
+
+    .tag-count {
+        font-size: 0.875rem;
+        color: var(--color-text-secondary);
+    }
+
+    /* Progress bar background */
+    .tag-bar-wrapper {
+        height: 8px;
+        background: var(--color-border);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    /* Progress bar fill (animated width) */
+    .tag-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--color-primary) 0%, #3b82f6 100%);
+        border-radius: 4px;
+        transition: width 0.6s ease;
+    }
+
+    /* Empty state when no data available */
+    .empty-chart {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 3rem 2rem;
+        color: var(--color-text-tertiary);
+    }
+
+        .empty-chart svg {
+            margin-bottom: 1rem;
+        }
+
+        .empty-chart p {
+            font-size: 0.9375rem;
+            margin: 0;
+        }
+
+    /* Responsive design for mobile devices */
+    @@media (max-width: 768px) {
+        .analytics-page {
+            padding: 0;
+        }
+
+        .page-header {
+            padding: 1.5rem;
+        }
+
+        .header-content {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .header-left h1 {
+            font-size: 1.5rem;
+        }
+
+        .date-filter {
+            width: 100%;
+        }
+
+        .filter-select {
+            width: 100%;
+        }
+
+        .analytics-container {
+            padding: 1.5rem;
+        }
+        /* Single column layout on mobile */
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .charts-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .chart-card {
+            padding: 1.25rem;
+        }
+
+        .mood-emoji-large {
+            font-size: 4rem;
+        }
+
+        .mood-name-large {
+            font-size: 1.5rem;
+        }
+    }
+
+    /* Dark theme styles */
+    .analytics-page.dark-mode {
+        background-color: #111827;
+    }
+
+    .dark-mode .page-header {
+        background-color: #1f2937;
+        border-color: #374151;
+    }
+
+    .dark-mode .stat-card,
+    .dark-mode .chart-card {
+        background-color: #1f2937;
+        border-color: #374151;
+    }
+
+    .dark-mode .header-left h1,
+    .dark-mode .chart-header h2,
+    .dark-mode .stat-value,
+    .dark-mode .mood-name-large {
+        color: #f3f4f6;
+    }
+
+    .dark-mode .header-description,
+    .dark-mode .filter-label,
+    .dark-mode .stat-label,
+    .dark-mode .chart-subtitle,
+    .dark-mode .tag-name,
+    .dark-mode .tag-count {
+        color: #9ca3af;
+    }
+
+    .dark-mode .filter-select {
+        background-color: #1f2937;
+        border-color: #374151;
+        color: #f3f4f6;
+    }
+
+    .dark-mode .loading-container p,
+    .dark-mode .empty-chart {
+        color: #9ca3af;
+    }
+
+    .dark-mode .tag-bar-wrapper {
+        background-color: #374151;
+    }
+</style>
+
+@code {
+    // Service instances for fetching analytics and journal data
+    private AnalyticsService? analyticsService;
+    private JournalService? journalService;
+
+    // State management variables
+    private bool isLoading = true; // Track if data is being loaded
+    private bool chartsRendered = false; // Track if charts have been rendered
+
+    // Date filter variables
+    private int selectedDays = 30; // Default to last 30 days
+    private DateTime startDate;
+    private DateTime endDate = DateTime.Now;
+
+    // Analytics data variables
+    private int currentStreak; // Current consecutive days with entries
+    private int longestStreak; // Best streak ever achieved
+    private int totalEntries; // Total number of journal entries
+    private double avgWordCount; // Average words per entry
+    private string mostFrequentMood = "No data"; // Most common mood
+
+    // Data collections for charts
+    private Dictionary<string, double> moodDistribution = new(); // Mood percentages
+    private Dictionary<string, int> topTags = new(); // Most used tags with counts
+    private Dictionary<string, double> wordCountTrend = new(); // Word counts over time
+
+    // Called when component is first initialized
+    protected override async Task OnInitializedAsync()
+    {
+        // Get service instances from dependency injection
+        analyticsService = serviceProvider.GetService(typeof(AnalyticsService)) as AnalyticsService;
+        journalService = serviceProvider.GetService(typeof(JournalService)) as JournalService;
+
+        // Set initial date range (last 30 days by default)
+        startDate = DateTime.Now.AddDays(-selectedDays);
+
+        // Load all analytics data
+        await LoadAnalytics();
+    }
+
+    // Called after component has been rendered in the browser
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Render charts only once after data is loaded
+        if (!isLoading && !chartsRendered)
+        {
+            chartsRendered = true;
+
+            // Render mood distribution pie/donut chart using JavaScript
+            await JS.InvokeVoidAsync(
+                "renderMoodChart",
+                moodDistribution.Keys.ToArray(),
+                moodDistribution.Values.ToArray()
+            );
+
+            // Render word count trend line chart using JavaScript
+            await JS.InvokeVoidAsync(
+                "renderWordTrendChart",
+                wordCountTrend.Keys.ToArray(),
+                wordCountTrend.Values.ToArray()
+            );
+        }
+    }
+
+    // Handle time period dropdown change
+    private async Task OnPeriodChange(ChangeEventArgs e)
+    {
+        // Parse selected number of days (0 = all time)
+        selectedDays = int.Parse(e.Value?.ToString() ?? "30");
+
+        // Calculate new start date (MinValue for all time)
+        startDate = selectedDays == 0 ? DateTime.MinValue : DateTime.Now.AddDays(-selectedDays);
+
+        // Reset chart flag and reload data
+        chartsRendered = false;
+        await LoadAnalytics();
+    }
+
+    // Load all analytics data from the database
+    private async Task LoadAnalytics()
+    {
+        // Check if services are available
+        if (analyticsService == null || journalService == null)
+        {
+            isLoading = false;
+            return;
+        }
+
+        isLoading = true;
+
+        // Fetch streak data (not filtered by date)
+        currentStreak = await analyticsService.GetCurrentStreakAsync();
+        longestStreak = await analyticsService.GetLongestStreakAsync();
+
+        // Prepare date filters (null for all time)
+        var filterStart = selectedDays == 0 ? (DateTime?)null : startDate;
+        var filterEnd = (DateTime?)endDate;
+
+        // Fetch filtered analytics data
+        moodDistribution = await analyticsService.GetMoodDistributionAsync(filterStart, filterEnd);
+        mostFrequentMood = await analyticsService.GetMostFrequentMoodAsync(filterStart, filterEnd);
+        topTags = await analyticsService.GetMostUsedTagsAsync(10, filterStart, filterEnd);
+        avgWordCount = await analyticsService.GetAverageWordCountAsync(filterStart, filterEnd);
+        wordCountTrend = await analyticsService.GetWordCountTrendAsync(6);
+
+        // Get total entries count
+        var result = await journalService.GetEntriesAsync(1, 1);
+        totalEntries = result.TotalCount;
+
+        isLoading = false;
+    }
+
+    // Calculate tag usage percentage relative to most used tag
+    private double GetTagPercentage(int count)
+    {
+        if (!topTags.Any()) return 0;
+        var max = topTags.Values.Max();
+        return (count * 100.0) / max;
+    }
+
+    // Map mood names to emoji icons
+    private string GetMoodEmoji(string mood) => mood switch
+    {
+        "Happy" => "😊",
+        "Excited" => "🎉",
+        "Relaxed" => "😌",
+        "Grateful" => "🙏",
+        "Confident" => "💪",
+        "Sad" => "😢",
+        "Angry" => "😠",
+        "Stressed" => "😰",
+        "Lonely" => "😔",
+        "Anxious" => "😟",
+        "Calm" => "😌",
+        "Thoughtful" => "🤔",
+        _ => "😐" // Default neutral emoji
+    };
+}

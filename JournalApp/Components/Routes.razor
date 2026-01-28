@@ -1,0 +1,48 @@
+﻿@using JournalApp.Data.Services
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<Router AppAssembly="@typeof(Routes).Assembly">
+    <Found Context="routeData">
+        @{
+            var path = Navigation.ToBaseRelativePath(Navigation.Uri)
+            .Split('?')[0]
+            .ToLowerInvariant();
+
+            // Root redirect
+            if (string.IsNullOrEmpty(path))
+            {
+                Navigation.NavigateTo(
+                AuthService.IsAuthenticated ? "/dashboard" : "/login",
+                replace: true);
+                return;
+            }
+
+            // Public pages
+            var isPublicPage =
+            path.StartsWith("login") ||
+            path.StartsWith("register");
+        }
+
+        @if (!AuthService.IsAuthenticated && !isPublicPage)
+        {
+            Navigation.NavigateTo("/login", replace: true);
+        }
+        else
+        {
+            <RouteView RouteData="@routeData"
+                       DefaultLayout="@typeof(JournalApp.Shared.MainLayout)" />
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        }
+    </Found>
+
+    <NotFound>
+        <LayoutView Layout="@typeof(JournalApp.Shared.MainLayout)">
+            <div style="text-align:center; padding:3rem;">
+                <h1>404</h1>
+                <p>Page not found.</p>
+                <NavLink href="/login">Go to Login</NavLink>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>
